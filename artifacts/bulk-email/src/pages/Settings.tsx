@@ -90,9 +90,14 @@ export function SettingsPage() {
 
   const handleDelete = async () => {
     if (confirm("Are you sure you want to delete the SMTP configuration?")) {
-      await deleteMutation.mutateAsync();
-      queryClient.invalidateQueries({ queryKey: ["/api/smtp-config"] });
-      reset({ host: "", port: 587, secure: false, user: "", password: "", fromName: "", fromEmail: "", concurrency: 10 });
+      try {
+        await deleteMutation.mutateAsync();
+        queryClient.invalidateQueries({ queryKey: ["/api/smtp-config"] });
+        reset({ host: "", port: 587, secure: false, user: "", password: "", fromName: "", fromEmail: "", concurrency: 10 });
+      } catch (error) {
+        console.error("Failed to delete SMTP config", error);
+        alert("Failed to delete SMTP configuration. Please try again.");
+      }
     }
   };
 

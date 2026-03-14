@@ -36,13 +36,23 @@ export function CampaignDetail({ id }: { id: number }) {
       alert("Please add recipients first.");
       return;
     }
-    await sendMutation.mutateAsync({ id });
-    queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+    try {
+      await sendMutation.mutateAsync({ id });
+      queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+    } catch (error) {
+      console.error("Failed to send campaign", error);
+      alert("Failed to send campaign. Please try again.");
+    }
   };
 
   const handlePause = async () => {
-    await pauseMutation.mutateAsync({ id });
-    queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+    try {
+      await pauseMutation.mutateAsync({ id });
+      queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+    } catch (error) {
+      console.error("Failed to pause campaign", error);
+      alert("Failed to pause campaign. Please try again.");
+    }
   };
 
   const handleAddRecipients = async () => {
