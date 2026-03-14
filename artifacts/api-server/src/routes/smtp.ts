@@ -12,6 +12,7 @@ router.get("/smtp-config", async (_req, res) => {
       return res.json({ configured: false });
     }
     const cfg = configs[0];
+    const maskedEmails = cfg.maskedEmails ? JSON.parse(cfg.maskedEmails) : [];
     return res.json({
       id: cfg.id,
       host: cfg.host,
@@ -20,6 +21,7 @@ router.get("/smtp-config", async (_req, res) => {
       user: cfg.user,
       fromName: cfg.fromName,
       fromEmail: cfg.fromEmail,
+      maskedEmails,
       concurrency: cfg.concurrency,
       configured: true,
     });
@@ -31,7 +33,7 @@ router.get("/smtp-config", async (_req, res) => {
 
 router.post("/smtp-config", async (req, res) => {
   try {
-    const { host, port, secure, user, password, fromName, fromEmail, concurrency } = req.body;
+    const { host, port, secure, user, password, fromName, fromEmail, maskedEmails, concurrency } = req.body;
 
     // Validation
     if (!host || !user || !password || !fromEmail) {
@@ -44,6 +46,15 @@ router.post("/smtp-config", async (req, res) => {
     }
 
     const concurrencyNum = Math.max(1, Math.min(100, Number(concurrency) || 10));
+
+    // Validate and parse masked emails
+    let maskedEmailsJson = null;
+    if (maskedEmails && Array.isArray(maskedEmails)) {
+      const validMasked = maskedEmails.filter((e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e).trim()));
+      if (validMasked.length > 0) {
+        maskedEmailsJson = JSON.stringify(validMasked);
+      }
+    }
 
     const existing = await db.select().from(smtpConfigTable).limit(1);
     if (existing.length) {
@@ -60,6 +71,7 @@ router.post("/smtp-config", async (req, res) => {
         password: String(password),
         fromName: fromName ? String(fromName).trim() : null,
         fromEmail: String(fromEmail).trim(),
+        maskedEmails: maskedEmailsJson,
         concurrency: concurrencyNum,
       })
       .returning();
@@ -69,6 +81,7 @@ router.post("/smtp-config", async (req, res) => {
     }
 
     const cfg = inserted[0];
+    const parsedMaskedEmails = cfg.maskedEmails ? JSON.parse(cfg.maskedEmails) : [];
     return res.json({
       id: cfg.id,
       host: cfg.host,
@@ -77,6 +90,7 @@ router.post("/smtp-config", async (req, res) => {
       user: cfg.user,
       fromName: cfg.fromName,
       fromEmail: cfg.fromEmail,
+      maskedEmails: parsedMaskedEmails,
       concurrency: cfg.concurrency,
       configured: true,
     });

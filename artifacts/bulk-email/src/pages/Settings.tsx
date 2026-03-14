@@ -20,6 +20,7 @@ const formSchema = z.object({
   password: z.string().min(1, "Password is required"),
   fromName: z.string().optional(),
   fromEmail: z.string().email("Valid email required"),
+  maskedEmails: z.array(z.string()).optional().default([]),
   concurrency: z.coerce.number().min(1).max(100).optional().default(10),
 });
 
@@ -45,11 +46,14 @@ export function SettingsPage() {
 
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [maskedEmailInput, setMaskedEmailInput] = useState("");
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: GMAIL_DEFAULTS,
+    defaultValues: { ...GMAIL_DEFAULTS, maskedEmails: [] },
   });
+
+  const maskedEmails = watch("maskedEmails");
 
   useEffect(() => {
     if (config?.configured) {
@@ -61,6 +65,7 @@ export function SettingsPage() {
         password: "",
         fromName: config.fromName || "",
         fromEmail: config.fromEmail || GMAIL_DEFAULTS.fromEmail,
+        maskedEmails: config.maskedEmails || [],
         concurrency: config.concurrency || 10,
       });
     }
@@ -68,7 +73,11 @@ export function SettingsPage() {
 
   const onSubmit = async (data: FormValues) => {
     try {
-      await saveMutation.mutateAsync({ data });
+      const submitData = {
+        ...data,
+        maskedEmails: data.maskedEmails && data.maskedEmails.length > 0 ? data.maskedEmails : undefined,
+      };
+      await saveMutation.mutateAsync({ data: submitData });
       queryClient.invalidateQueries({ queryKey: ["/api/smtp-config"] });
       setSaveSuccess(true);
       setTestResult(null);
@@ -190,17 +199,85 @@ export function SettingsPage() {
               <Mail className="h-5 w-5 text-primary" />
               <h2 className="text-xl font-semibold text-white">Sender Identity</h2>
             </div>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <label className="text-sm font-medium text-white">From Name (Optional)</label>
                 <input {...register("fromName")} className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow" placeholder="Acme Corp" />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-white">From Email</label>
+                <label className="text-sm font-medium text-white">From Email (Primary)</label>
                 <input {...register("fromEmail")} className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow" placeholder="noreply@acmecorp.com" />
                 {errors.fromEmail && <p className="text-xs text-destructive">{errors.fromEmail.message}</p>}
               </div>
+            </div>
+          </div>
+
+          {/* Email Masking */}
+          <div>
+            <div className="flex items-center gap-2 mb-6 border-b border-white/10 pb-4">
+              <Mail className="h-5 w-5 text-primary" />
+              <h2 className="text-xl font-semibold text-white">Email Masking (Optional)</h2>
+            </div>
+
+            <div className="mb-4 bg-blue-500/10 border border-blue-500/25 rounded-xl p-4 text-sm text-blue-300">
+              <p className="font-semibold mb-1">Recipients ko different sender emails se emails dein</p>
+              <p className="text-xs leading-relaxed">Alag alag recipient ko alag alag "from" email address se mail milega, but sab same SMTP server se jayenge. Primary email se kam na chalega to yahan alternate emails add karein.</p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  value={maskedEmailInput}
+                  onChange={(e) => setMaskedEmailInput(e.target.value)}
+                  onKeyPress={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      const email = maskedEmailInput.trim();
+                      if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !maskedEmails.includes(email)) {
+                        setValue("maskedEmails", [...maskedEmails, email]);
+                        setMaskedEmailInput("");
+                      }
+                    }
+                  }}
+                  placeholder="alternate@example.com"
+                  className="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const email = maskedEmailInput.trim();
+                    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !maskedEmails.includes(email)) {
+                      setValue("maskedEmails", [...maskedEmails, email]);
+                      setMaskedEmailInput("");
+                    }
+                  }}
+                  className="px-4 py-3 bg-primary/20 hover:bg-primary/30 text-primary rounded-xl font-medium transition-colors"
+                >
+                  Add
+                </button>
+              </div>
+
+              {maskedEmails && maskedEmails.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Added Emails ({maskedEmails.length})</p>
+                  <div className="flex flex-wrap gap-2">
+                    {maskedEmails.map((email, idx) => (
+                      <div key={idx} className="bg-primary/20 border border-primary/30 rounded-lg px-3 py-2 flex items-center gap-2 text-sm text-white">
+                        <span>{email}</span>
+                        <button
+                          type="button"
+                          onClick={() => setValue("maskedEmails", maskedEmails.filter((_, i) => i !== idx))}
+                          className="ml-1 text-destructive hover:text-destructive/80 transition-colors"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
