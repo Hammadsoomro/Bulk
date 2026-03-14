@@ -7,7 +7,7 @@ import { formatNumber, cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 
 export function CampaignList() {
-  const { data: campaigns, isLoading } = useListCampaigns();
+  const { data: campaigns = [], isLoading } = useListCampaigns();
   const deleteMutation = useDeleteCampaign();
   const queryClient = useQueryClient();
 
@@ -93,18 +93,18 @@ export function CampaignList() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3 max-w-[150px]">
                         <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
-                          <div 
-                            className={cn("h-full rounded-full transition-all duration-500", c.status === 'failed' ? 'bg-destructive' : 'bg-primary')} 
-                            style={{ width: `${c.totalRecipients > 0 ? (c.sentCount / c.totalRecipients) * 100 : 0}%` }} 
+                          <div
+                            className={cn("h-full rounded-full transition-all duration-500", c.status === 'failed' ? 'bg-destructive' : 'bg-primary')}
+                            style={{ width: `${Number(c.totalRecipients) > 0 ? (Number(c.sentCount) / Number(c.totalRecipients)) * 100 : 0}%` }}
                           />
                         </div>
                         <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
-                          {formatNumber(c.sentCount)} / {formatNumber(c.totalRecipients)}
+                          {formatNumber(Number(c.sentCount))} / {formatNumber(Number(c.totalRecipients))}
                         </span>
                       </div>
                     </td>
                     <td className="px-6 py-4 text-sm text-muted-foreground">
-                      {format(new Date(c.createdAt), 'MMM d, yyyy')}
+                      {format(new Date(String(c.createdAt)), 'MMM d, yyyy')}
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">

@@ -26,6 +26,8 @@ if (!basePath) {
   );
 }
 
+const apiUrl = process.env.API_URL || "http://localhost:3000";
+
 export default defineConfig({
   base: basePath,
   plugins: [
@@ -65,6 +67,12 @@ export default defineConfig({
     fs: {
       strict: true,
       deny: ["**/.*"],
+    },
+    proxy: {
+      "/api": {
+        target: apiUrl,
+        changeOrigin: true,
+      },
     },
   },
   preview: {
