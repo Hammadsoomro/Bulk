@@ -13,8 +13,13 @@ export function CampaignList() {
 
   const handleDelete = async (id: number) => {
     if (confirm("Are you sure you want to delete this campaign?")) {
-      await deleteMutation.mutateAsync({ id });
-      queryClient.invalidateQueries({ queryKey: ["/api/campaigns"] });
+      try {
+        await deleteMutation.mutateAsync({ id });
+        queryClient.invalidateQueries({ queryKey: ["/api/campaigns"] });
+      } catch (error) {
+        console.error("Failed to delete campaign", error);
+        alert("Failed to delete campaign. Please try again.");
+      }
     }
   };
 

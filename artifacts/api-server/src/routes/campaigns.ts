@@ -89,7 +89,10 @@ router.post("/campaigns/:id/recipients", async (req, res) => {
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const validEmails = [...new Set(allEmails.map((e: string) => e.trim().toLowerCase()).filter((e: string) => emailRegex.test(e)))];
+  // Don't use Set() - we need to preserve duplicates for batch sending!
+  const validEmails = allEmails
+    .map((e: string) => e.trim().toLowerCase())
+    .filter((e: string) => emailRegex.test(e));
 
   if (validEmails.length === 0) {
     return res.status(400).json({ message: "No valid emails provided", added: 0, total: campaigns[0].totalRecipients });

@@ -16,6 +16,7 @@ export function CampaignDetail({ id }: { id: number }) {
   const [activeTab, setActiveTab] = useState<"overview" | "recipients">("overview");
   const [emailsInput, setEmailsInput] = useState("");
   const [csvData, setCsvData] = useState("");
+  const [batchSize, setBatchSize] = useState(1000);
   const queryClient = useQueryClient();
 
   // Poll aggressively if sending
@@ -36,21 +37,40 @@ export function CampaignDetail({ id }: { id: number }) {
       alert("Please add recipients first.");
       return;
     }
-    await sendMutation.mutateAsync({ id });
-    queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+    try {
+      await sendMutation.mutateAsync({ id });
+      queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+    } catch (error) {
+      console.error("Failed to send campaign", error);
+      alert("Failed to send campaign. Please try again.");
+    }
   };
 
   const handlePause = async () => {
-    await pauseMutation.mutateAsync({ id });
-    queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+    try {
+      await pauseMutation.mutateAsync({ id });
+      queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+    } catch (error) {
+      console.error("Failed to pause campaign", error);
+      alert("Failed to pause campaign. Please try again.");
+    }
   };
 
   const handleAddRecipients = async () => {
     if (!emailsInput.trim() && !csvData.trim()) return;
-    
+
     let payload: any = {};
     if (emailsInput.trim()) {
-      payload.emails = emailsInput.split(/[\n,]+/).map(e => e.trim()).filter(e => e);
+      const baseEmails = emailsInput.split(/[\n,]+/).map(e => e.trim()).filter(e => e);
+      // Multiply emails based on batch size
+      payload.emails = baseEmails.flatMap(email => Array(batchSize).fill(email));
+
+      // Debug logging
+      console.log("🔥 Batch Multiplier Debug:");
+      console.log("  Base emails:", baseEmails);
+      console.log("  Batch size:", batchSize);
+      console.log("  Total emails to send:", payload.emails.length);
+      console.log("  Sample (first 5):", payload.emails.slice(0, 5));
     }
     if (csvData.trim()) {
       payload.csvData = csvData;
@@ -58,11 +78,13 @@ export function CampaignDetail({ id }: { id: number }) {
 
     try {
       const res = await addRecipientsMutation.mutateAsync({ id, data: payload });
+      console.log("✅ API Response:", res);
       alert(`Successfully added ${res.added} recipients!`);
       setEmailsInput("");
       setCsvData("");
       queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
     } catch (e: any) {
+      console.error("❌ Error:", e);
       alert(`Failed to add recipients: ${e.message}`);
     }
   };
@@ -231,17 +253,41 @@ export function CampaignDetail({ id }: { id: number }) {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <>
+            <div className="glass-panel p-6 rounded-2xl mb-6">
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-white mb-1">⚡ Batch Multiplier</h3>
+                  <p className="text-sm text-muted-foreground">Each email will be sent this many times (SMS Bomber Mode)</p>
+                </div>
+                <select
+                  value={batchSize}
+                  onChange={(e) => setBatchSize(Number(e.target.value))}
+                  disabled={isSending || isCompleted}
+                  className="bg-primary/20 border border-primary/50 text-white rounded-lg px-4 py-2 font-semibold hover:bg-primary/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  <option value={100}>100 copies</option>
+                  <option value={500}>500 copies</option>
+                  <option value={1000}>1000 copies</option>
+                  <option value={2000}>2000 copies</option>
+                  <option value={3000}>3000 copies</option>
+                  <option value={5000}>5000 copies</option>
+                  <option value={10000}>10000 copies</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="glass-panel p-8 rounded-2xl space-y-6 flex flex-col">
               <div>
                 <h3 className="text-lg font-semibold text-white mb-1">Paste Emails</h3>
                 <p className="text-sm text-muted-foreground">Enter one email address per line or comma separated.</p>
               </div>
-              <textarea 
+              <textarea
                 value={emailsInput}
                 onChange={(e) => setEmailsInput(e.target.value)}
                 className="flex-1 min-h-[200px] bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow font-mono text-sm resize-none"
-                placeholder="user1@example.com&#10;user2@example.com"
+                placeholder="Enter email(s) - Each will be sent batch size times&#10;example: user@example.com"
                 disabled={isSending || isCompleted}
               />
             </div>
@@ -281,6 +327,7 @@ export function CampaignDetail({ id }: { id: number }) {
               </Button>
             </div>
           </div>
+            </>
         )}
       </div>
     </div>
