@@ -16,7 +16,6 @@ const formSchema = z.object({
   bodyHtml: z.string().min(1, "HTML Body is required"),
   bodyText: z.string().optional(),
   recipientEmail: z.string().email("Valid email required").optional().or(z.literal("")),
-  batchSize: z.coerce.number().min(1).max(10000).default(1000),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -36,7 +35,6 @@ export function CreateCampaign() {
       bodyHtml: "",
       bodyText: "",
       recipientEmail: "",
-      batchSize: 1000,
     }
   });
 
@@ -54,11 +52,10 @@ export function CreateCampaign() {
       const result = await createMutation.mutateAsync({ data: payload });
       queryClient.invalidateQueries({ queryKey: ["/api/campaigns"] });
 
-      // If recipient email is provided, add it to the campaign with batch size
+      // If recipient email is provided, add it to the campaign
       if (data.recipientEmail) {
-        const batchSize = data.batchSize || 1000;
-        // Create array of emails repeated batchSize times
-        const emails = Array(batchSize).fill(data.recipientEmail);
+        // Send as a single recipient, not duplicated
+        const emails = [data.recipientEmail];
 
         try {
           await fetch(`/api/campaigns/${result.id}/recipients`, {
@@ -136,21 +133,6 @@ export function CreateCampaign() {
               {errors.replyTo && <p className="text-xs text-destructive">{errors.replyTo.message}</p>}
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-white">Batch Size (How many to send)</label>
-              <select
-                {...register("batchSize")}
-                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow"
-              >
-                <option value="100">100 emails</option>
-                <option value="500">500 emails</option>
-                <option value="1000">1000 emails</option>
-                <option value="2000">2000 emails</option>
-                <option value="5000">5000 emails</option>
-                <option value="10000">10000 emails</option>
-              </select>
-              {errors.batchSize && <p className="text-xs text-destructive">{errors.batchSize.message}</p>}
-            </div>
           </div>
 
           <div className="space-y-2">
