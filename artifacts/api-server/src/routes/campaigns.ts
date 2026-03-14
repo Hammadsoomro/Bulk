@@ -98,6 +98,8 @@ router.post("/campaigns/:id/recipients", async (req, res) => {
     return res.status(400).json({ message: "No valid emails provided", added: 0, total: campaigns[0].totalRecipients });
   }
 
+  console.log(`📨 Adding recipients to campaign ${id}: received ${allEmails.length} emails, valid: ${validEmails.length}`);
+
   const rows = validEmails.map((email) => ({ campaignId: id, email }));
   const CHUNK = 500;
   let added = 0;
@@ -110,6 +112,7 @@ router.post("/campaigns/:id/recipients", async (req, res) => {
   const newTotal = campaigns[0].totalRecipients + added;
   await db.update(campaignsTable).set({ totalRecipients: newTotal }).where(eq(campaignsTable.id, id));
 
+  console.log(`✅ Campaign ${id}: Successfully added ${added} recipients (total now: ${newTotal})`);
   return res.json({ added, total: newTotal, message: `Added ${added} recipients` });
 });
 

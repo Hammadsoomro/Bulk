@@ -23,7 +23,11 @@ export function CampaignDetail({ id }: { id: number }) {
   const { data: campaign, isLoading } = useGetCampaign(id, {
     query: {
       refetchInterval: (query) => {
-        return query.state.data?.status === 'sending' ? 2000 : false;
+        try {
+          return query.state.data?.status === 'sending' ? 2000 : false;
+        } catch {
+          return false;
+        }
       }
     }
   });
@@ -39,20 +43,24 @@ export function CampaignDetail({ id }: { id: number }) {
     }
     try {
       await sendMutation.mutateAsync({ id });
-      queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+      await queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
     } catch (error) {
-      console.error("Failed to send campaign", error);
-      alert("Failed to send campaign. Please try again.");
+      if ((error as any)?.name !== 'AbortError') {
+        console.error("Failed to send campaign", error);
+        alert("Failed to send campaign. Please try again.");
+      }
     }
   };
 
   const handlePause = async () => {
     try {
       await pauseMutation.mutateAsync({ id });
-      queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+      await queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
     } catch (error) {
-      console.error("Failed to pause campaign", error);
-      alert("Failed to pause campaign. Please try again.");
+      if ((error as any)?.name !== 'AbortError') {
+        console.error("Failed to pause campaign", error);
+        alert("Failed to pause campaign. Please try again.");
+      }
     }
   };
 
@@ -82,10 +90,12 @@ export function CampaignDetail({ id }: { id: number }) {
       alert(`Successfully added ${res.added} recipients!`);
       setEmailsInput("");
       setCsvData("");
-      queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
+      await queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
     } catch (e: any) {
-      console.error("❌ Error:", e);
-      alert(`Failed to add recipients: ${e.message}`);
+      if (e?.name !== 'AbortError') {
+        console.error("❌ Error:", e);
+        alert(`Failed to add recipients: ${e.message}`);
+      }
     }
   };
 

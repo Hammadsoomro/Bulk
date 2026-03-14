@@ -11,6 +11,7 @@ export const smtpConfigTable = pgTable("smtp_config", {
   password: text("password").notNull(),
   fromName: text("from_name"),
   fromEmail: text("from_email").notNull(),
+  maskedEmails: text("masked_emails"), // JSON array of alternate from emails
   concurrency: integer("concurrency").notNull().default(10),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

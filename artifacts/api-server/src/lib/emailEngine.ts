@@ -106,12 +106,30 @@ export async function startSending(campaignId: number): Promise<void> {
     if (!campaigns.length) throw new Error("Campaign not found");
     const campaign = campaigns[0];
 
-    const fromAddr = cfg.fromName ? `"${cfg.fromName}" <${cfg.fromEmail}>` : cfg.fromEmail;
+    // Parse masked emails if available, otherwise use primary email
+    let maskedEmailList: string[] = [cfg.fromEmail];
+    if (cfg.maskedEmails) {
+      try {
+        maskedEmailList = JSON.parse(cfg.maskedEmails);
+        if (!Array.isArray(maskedEmailList) || maskedEmailList.length === 0) {
+          maskedEmailList = [cfg.fromEmail];
+        }
+      } catch {
+        maskedEmailList = [cfg.fromEmail];
+      }
+    }
 
     const BATCH_SIZE = 100;
     let hasMore = true;
+    let emailIndex = 0;
+    let batchNum = 0;
+    let totalProcessed = 0;
+
+    console.log(`🚀 Starting campaign ${campaignId} send with masked emails: ${maskedEmailList.length > 1 ? maskedEmailList.join(", ") : maskedEmailList[0]}`);
 
     while (hasMore && !job.paused) {
+      batchNum++;
+
       const pending = await db
         .select()
         .from(recipientsTable)
@@ -119,13 +137,22 @@ export async function startSending(campaignId: number): Promise<void> {
         .limit(BATCH_SIZE);
 
       if (pending.length === 0) {
+        console.log(`✅ Campaign ${campaignId}: No more pending recipients`);
         hasMore = false;
         break;
       }
 
+      console.log(`📤 Campaign ${campaignId} Batch #${batchNum}: Processing ${pending.length} emails (total so far: ${totalProcessed})`);
+
       const results = await Promise.allSettled(
         pending.map(async (r) => {
           try {
+            // Rotate through masked emails for each recipient
+            const maskedEmail = maskedEmailList[emailIndex % maskedEmailList.length];
+            emailIndex++;
+
+            const fromAddr = cfg.fromName ? `"${cfg.fromName}" <${maskedEmail}>` : maskedEmail;
+
             await transporter.sendMail({
               from: fromAddr,
               to: r.email,
@@ -138,20 +165,24 @@ export async function startSending(campaignId: number): Promise<void> {
               .update(recipientsTable)
               .set({ status: "sent", sentAt: new Date() })
               .where(eq(recipientsTable.id, r.id));
-            return { success: true };
+            return { success: true, email: r.email };
           } catch (err: unknown) {
             const errorMessage = err instanceof Error ? err.message : String(err);
+            console.error(`❌ Failed to send to ${r.email}: ${errorMessage}`);
             await db
               .update(recipientsTable)
               .set({ status: "failed", errorMessage })
               .where(eq(recipientsTable.id, r.id));
-            return { success: false };
+            return { success: false, email: r.email, error: errorMessage };
           }
         })
       );
 
       const successCount = results.filter((r) => r.status === "fulfilled" && (r.value as { success: boolean }).success).length;
       const failCount = results.length - successCount;
+      totalProcessed += results.length;
+
+      console.log(`✨ Campaign ${campaignId} Batch #${batchNum}: ✅ ${successCount} sent, ❌ ${failCount} failed`);
 
       await db
         .update(campaignsTable)
@@ -166,14 +197,21 @@ export async function startSending(campaignId: number): Promise<void> {
         campaign.sentCount = updated[0].sentCount;
         campaign.failedCount = updated[0].failedCount;
       }
+
+      // Small delay between batches to prevent overwhelming the SMTP server
+      await new Promise(resolve => setTimeout(resolve, 100));
     }
 
     if (!job.paused) {
+      const final = await db.select().from(campaignsTable).where(eq(campaignsTable.id, campaignId));
+      console.log(`🎉 Campaign ${campaignId} COMPLETED: ${final[0]?.sentCount || 0} sent, ${final[0]?.failedCount || 0} failed`);
       await db
         .update(campaignsTable)
         .set({ status: "completed", completedAt: new Date() })
         .where(eq(campaignsTable.id, campaignId));
     } else {
+      const final = await db.select().from(campaignsTable).where(eq(campaignsTable.id, campaignId));
+      console.log(`⏸️  Campaign ${campaignId} PAUSED: ${final[0]?.sentCount || 0} sent, ${final[0]?.failedCount || 0} failed`);
       await db
         .update(campaignsTable)
         .set({ status: "paused" })
@@ -182,7 +220,7 @@ export async function startSending(campaignId: number): Promise<void> {
 
     transporter.close();
   } catch (err) {
-    console.error("Campaign send error:", err);
+    console.error(`🔴 Campaign ${campaignId} ERROR:`, err);
     await db
       .update(campaignsTable)
       .set({ status: "failed" })
