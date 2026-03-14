@@ -11,20 +11,23 @@ interface SendJob {
 const activeJobs = new Map<number, SendJob>();
 
 function buildTransportOptions(cfg: { host: string; port: number; secure: boolean; user: string; password: string; concurrency: number }, pool = false) {
-  const isGmail = cfg.host.toLowerCase().includes("gmail");
   const opts: Record<string, unknown> = {
     host: cfg.host,
     port: cfg.port,
-    secure: cfg.secure,
     auth: { user: cfg.user, pass: cfg.password },
-    tls: { rejectUnauthorized: false },
   };
-  if (!cfg.secure && cfg.port === 587) {
+
+  if (cfg.secure || cfg.port === 465) {
+    // Port 465: direct SSL from start
+    opts.secure = true;
+    opts.tls = { rejectUnauthorized: false };
+  } else {
+    // Port 587/25: STARTTLS upgrade
+    opts.secure = false;
     opts.requireTLS = true;
+    opts.tls = { rejectUnauthorized: false };
   }
-  if (isGmail) {
-    opts.requireTLS = true;
-  }
+
   if (pool) {
     opts.pool = true;
     opts.maxConnections = cfg.concurrency;

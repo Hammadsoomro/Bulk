@@ -34,14 +34,17 @@ export function SettingsPage() {
 
   const GMAIL_DEFAULTS = {
     host: "smtp.gmail.com",
-    port: 587,
-    secure: false,
+    port: 465,
+    secure: true,
     user: "jasminjasmin7871@gmail.com",
     password: "",
     fromName: "",
     fromEmail: "jasminjasmin7871@gmail.com",
     concurrency: 10,
   };
+
+  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -53,7 +56,7 @@ export function SettingsPage() {
       reset({
         host: config.host || GMAIL_DEFAULTS.host,
         port: config.port || GMAIL_DEFAULTS.port,
-        secure: config.secure || false,
+        secure: config.secure ?? true,
         user: config.user || GMAIL_DEFAULTS.user,
         password: "",
         fromName: config.fromName || "",
@@ -64,19 +67,16 @@ export function SettingsPage() {
   }, [config, reset]);
 
   const onSubmit = async (data: FormValues) => {
-    // If password is '********', omit it to not overwrite with literal asterisks
-    // assuming backend ignores undefined. If strict, user needs to re-enter. 
-    // For simplicity, let's pass as is and assume backend handles '********' check or requires re-entry.
     try {
       await saveMutation.mutateAsync({ data });
       queryClient.invalidateQueries({ queryKey: ["/api/smtp-config"] });
-      alert("Configuration saved successfully");
+      setSaveSuccess(true);
+      setTestResult(null);
+      setTimeout(() => setSaveSuccess(false), 4000);
     } catch (e: any) {
       alert(`Save failed: ${e.message}`);
     }
   };
-
-  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
   const handleTest = async () => {
     setTestResult(null);
@@ -105,7 +105,14 @@ export function SettingsPage() {
         <p className="text-muted-foreground">Configure your outgoing mail server for high-volume delivery.</p>
       </div>
 
-      {config?.configured && (
+      {saveSuccess && (
+        <div className="bg-green-500/10 border border-green-500/25 rounded-xl p-4 flex items-center gap-3 text-green-300">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <p className="font-semibold">Configuration saved! Ab Test Connection dabayein.</p>
+        </div>
+      )}
+
+      {config?.configured && !saveSuccess && (
         <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-4 flex items-start gap-4">
           <CheckCircle2 className="h-6 w-6 text-green-400 shrink-0 mt-0.5" />
           <div>
@@ -133,7 +140,7 @@ export function SettingsPage() {
               </div>
               <div className="md:col-span-4 space-y-2">
                 <label className="text-sm font-medium text-white">Port</label>
-                <input type="number" {...register("port")} className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow" placeholder="587" />
+                <input type="number" {...register("port")} className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow" placeholder="465" />
               </div>
             </div>
           </div>
