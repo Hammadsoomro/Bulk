@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -76,16 +76,15 @@ export function SettingsPage() {
     }
   };
 
+  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+
   const handleTest = async () => {
+    setTestResult(null);
     try {
       const res = await testMutation.mutateAsync();
-      if (res.success) {
-        alert("✅ Connection successful!");
-      } else {
-        alert(`❌ Connection failed: ${res.message}`);
-      }
+      setTestResult({ success: res.success, message: res.message });
     } catch (e: any) {
-      alert(`❌ Test request failed: ${e.message}`);
+      setTestResult({ success: false, message: e.message || "Test request failed. Is config saved?" });
     }
   };
 
@@ -209,6 +208,21 @@ export function SettingsPage() {
               <p className="text-xs text-muted-foreground mt-2">Higher concurrency increases send rate (up to 5,000/min) but requires a capable SMTP provider.</p>
             </div>
           </div>
+
+          {testResult && (
+            <div className={`rounded-xl p-4 text-sm flex items-start gap-3 ${testResult.success ? "bg-green-500/10 border border-green-500/25 text-green-300" : "bg-red-500/10 border border-red-500/25 text-red-300"}`}>
+              <span className="text-lg leading-none">{testResult.success ? "✅" : "❌"}</span>
+              <div>
+                <p className="font-semibold mb-1">{testResult.success ? "Connection Successful!" : "Connection Failed"}</p>
+                <p className="leading-relaxed">{testResult.message}</p>
+                {!testResult.success && (
+                  <p className="mt-2 text-yellow-300 text-xs">
+                    <strong>Tip:</strong> Pehle <strong>Save Configuration</strong> dabayein, phir Test karein. Gmail ke liye App Password zaroori hai.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-between pt-6 border-t border-white/10">
             {config?.configured ? (

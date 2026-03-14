@@ -10,28 +10,56 @@ interface SendJob {
 
 const activeJobs = new Map<number, SendJob>();
 
-export async function getTransporter() {
-  const configs = await db.select().from(smtpConfigTable).limit(1);
-  if (!configs.length) throw new Error("No SMTP config found");
-  const cfg = configs[0];
-  return nodemailer.createTransport({
+function buildTransportOptions(cfg: { host: string; port: number; secure: boolean; user: string; password: string; concurrency: number }, pool = false) {
+  const isGmail = cfg.host.toLowerCase().includes("gmail");
+  const opts: Record<string, unknown> = {
     host: cfg.host,
     port: cfg.port,
     secure: cfg.secure,
     auth: { user: cfg.user, pass: cfg.password },
-    pool: true,
-    maxConnections: cfg.concurrency,
-    maxMessages: Infinity,
-  });
+    tls: { rejectUnauthorized: false },
+  };
+  if (!cfg.secure && cfg.port === 587) {
+    opts.requireTLS = true;
+  }
+  if (isGmail) {
+    opts.requireTLS = true;
+  }
+  if (pool) {
+    opts.pool = true;
+    opts.maxConnections = cfg.concurrency;
+    opts.maxMessages = Infinity;
+  }
+  return opts;
+}
+
+export async function getTransporter() {
+  const configs = await db.select().from(smtpConfigTable).limit(1);
+  if (!configs.length) throw new Error("No SMTP config found. Please save your SMTP settings first.");
+  const cfg = configs[0];
+  return nodemailer.createTransport(buildTransportOptions(cfg, true));
 }
 
 export async function testConnection(): Promise<{ success: boolean; message: string }> {
   try {
-    const transporter = await getTransporter();
+    const configs = await db.select().from(smtpConfigTable).limit(1);
+    if (!configs.length) {
+      return { success: false, message: "SMTP config not found. Please save your settings first before testing." };
+    }
+    const cfg = configs[0];
+    const transporter = nodemailer.createTransport(buildTransportOptions(cfg, false));
     await transporter.verify();
-    return { success: true, message: "Connection successful!" };
+    transporter.close();
+    return { success: true, message: "Connection successful! SMTP is ready." };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
+    let message = err instanceof Error ? err.message : String(err);
+    if (message.includes("Invalid login") || message.includes("535") || message.includes("Username and Password not accepted")) {
+      message = "Authentication failed. For Gmail, you must use an App Password (not your regular password). Go to myaccount.google.com/apppasswords to generate one.";
+    } else if (message.includes("ECONNREFUSED")) {
+      message = "Connection refused. Check host and port settings.";
+    } else if (message.includes("ETIMEDOUT") || message.includes("ENOTFOUND")) {
+      message = "Connection timed out. Check your SMTP host name.";
+    }
     return { success: false, message };
   }
 }
