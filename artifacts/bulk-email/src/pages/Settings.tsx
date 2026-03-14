@@ -32,30 +32,32 @@ export function SettingsPage() {
   const deleteMutation = useDeleteSmtpConfig();
   const testMutation = useTestSmtpConfig();
 
+  const GMAIL_DEFAULTS = {
+    host: "smtp.gmail.com",
+    port: 587,
+    secure: false,
+    user: "jasminjasmin7871@gmail.com",
+    password: "",
+    fromName: "",
+    fromEmail: "jasminjasmin7871@gmail.com",
+    concurrency: 10,
+  };
+
   const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      host: "",
-      port: 587,
-      secure: false,
-      user: "",
-      password: "",
-      fromName: "",
-      fromEmail: "",
-      concurrency: 10,
-    }
+    defaultValues: GMAIL_DEFAULTS,
   });
 
   useEffect(() => {
     if (config?.configured) {
       reset({
-        host: config.host || "",
-        port: config.port || 587,
+        host: config.host || GMAIL_DEFAULTS.host,
+        port: config.port || GMAIL_DEFAULTS.port,
         secure: config.secure || false,
-        user: config.user || "",
-        password: "********", // Masked visually
+        user: config.user || GMAIL_DEFAULTS.user,
+        password: "",
         fromName: config.fromName || "",
-        fromEmail: config.fromEmail || "",
+        fromEmail: config.fromEmail || GMAIL_DEFAULTS.fromEmail,
         concurrency: config.concurrency || 10,
       });
     }
@@ -143,15 +145,25 @@ export function SettingsPage() {
               <Shield className="h-5 w-5 text-primary" />
               <h2 className="text-xl font-semibold text-white">Authentication</h2>
             </div>
+
+            <div className="mb-5 bg-yellow-500/10 border border-yellow-500/25 rounded-xl p-4 text-sm text-yellow-300">
+              <strong>Gmail Users:</strong> Apna regular password <em>kaam nahi karega</em>. Gmail account mein jaake{" "}
+              <strong>App Password</strong> banayein:{" "}
+              <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer" className="underline text-yellow-200">
+                myaccount.google.com/apppasswords
+              </a>
+              . Wahan generate hone wala 16-character password yahan daalein. (2-Step Verification pehle on honi chahiye.)
+            </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-white">Username</label>
-                <input {...register("user")} className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow" placeholder="apikey" />
+                <label className="text-sm font-medium text-white">Gmail ID (Username)</label>
+                <input {...register("user")} className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow" placeholder="jasminjasmin7871@gmail.com" />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-white">Password / API Key</label>
-                <input type="password" {...register("password")} className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow" placeholder="••••••••" />
+                <label className="text-sm font-medium text-white">App Password</label>
+                <input type="password" {...register("password")} className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white input-glow" placeholder="16-character App Password daalein" autoComplete="new-password" />
+                {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
               </div>
             </div>
             
