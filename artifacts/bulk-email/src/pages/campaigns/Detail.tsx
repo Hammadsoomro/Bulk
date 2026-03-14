@@ -64,6 +64,13 @@ export function CampaignDetail({ id }: { id: number }) {
       const baseEmails = emailsInput.split(/[\n,]+/).map(e => e.trim()).filter(e => e);
       // Multiply emails based on batch size
       payload.emails = baseEmails.flatMap(email => Array(batchSize).fill(email));
+
+      // Debug logging
+      console.log("🔥 Batch Multiplier Debug:");
+      console.log("  Base emails:", baseEmails);
+      console.log("  Batch size:", batchSize);
+      console.log("  Total emails to send:", payload.emails.length);
+      console.log("  Sample (first 5):", payload.emails.slice(0, 5));
     }
     if (csvData.trim()) {
       payload.csvData = csvData;
@@ -71,11 +78,13 @@ export function CampaignDetail({ id }: { id: number }) {
 
     try {
       const res = await addRecipientsMutation.mutateAsync({ id, data: payload });
+      console.log("✅ API Response:", res);
       alert(`Successfully added ${res.added} recipients!`);
       setEmailsInput("");
       setCsvData("");
       queryClient.invalidateQueries({ queryKey: [`/api/campaigns/${id}`] });
     } catch (e: any) {
+      console.error("❌ Error:", e);
       alert(`Failed to add recipients: ${e.message}`);
     }
   };
