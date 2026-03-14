@@ -1,0 +1,20 @@
+packages:
+  "framer-motion": "For smooth layout transitions and progress bar animations"
+  "@hookform/resolvers": "For form validation with zod"
+  "react-hook-form": "For complex form state management"
+  "date-fns": "For formatting timestamps"
+  "clsx": "For conditional class name joining"
+  "tailwind-merge": "For merging tailwind classes without conflicts"
+
+images:
+  - path: "artifacts/bulk-email/public/images/logo-icon.png"
+    description: "A minimal, modern abstract icon representing fast email delivery or paper planes, dark background, glowing indigo and cyan accents, sleek professional tech style"
+    aspect_ratio: "1:1"
+  - path: "artifacts/bulk-email/public/images/empty-state.png"
+    description: "A clean, dark-themed illustration of an empty inbox or paper plane outline, subtle indigo glow, wireframe style, suitable for a dark mode dashboard empty state"
+    aspect_ratio: "4:3"
+
+notes:
+  - Using generated API hooks from @workspace/api-client-react
+  - Inferring dark mode by default for the 'clean professional dark dashboard' requirement
+  - Polling active campaigns every 2000ms using TanStack Query's refetchInterval

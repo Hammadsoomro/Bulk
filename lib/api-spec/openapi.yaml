@@ -1,15 +1,18 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Bulk Email Sender API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: campaigns
+    description: Email campaign operations
+  - name: smtp
+    description: SMTP configuration
 paths:
   /healthz:
     get:
@@ -24,6 +27,204 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /smtp-config:
+    get:
+      operationId: getSmtpConfig
+      tags: [smtp]
+      summary: Get SMTP configuration (masked)
+      responses:
+        "200":
+          description: Current SMTP config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmtpConfigResponse"
+    post:
+      operationId: saveSmtpConfig
+      tags: [smtp]
+      summary: Save SMTP configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmtpConfigInput"
+      responses:
+        "200":
+          description: Config saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmtpConfigResponse"
+    delete:
+      operationId: deleteSmtpConfig
+      tags: [smtp]
+      summary: Delete SMTP configuration
+      responses:
+        "200":
+          description: Config deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /smtp-config/test:
+    post:
+      operationId: testSmtpConfig
+      tags: [smtp]
+      summary: Test SMTP connection
+      responses:
+        "200":
+          description: Connection test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestSmtpResponse"
+
+  /campaigns:
+    get:
+      operationId: listCampaigns
+      tags: [campaigns]
+      summary: List all campaigns
+      responses:
+        "200":
+          description: List of campaigns
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Campaign"
+    post:
+      operationId: createCampaign
+      tags: [campaigns]
+      summary: Create a new campaign
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignInput"
+      responses:
+        "201":
+          description: Campaign created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+
+  /campaigns/{id}:
+    get:
+      operationId: getCampaign
+      tags: [campaigns]
+      summary: Get a campaign by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Campaign details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+    delete:
+      operationId: deleteCampaign
+      tags: [campaigns]
+      summary: Delete a campaign
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /campaigns/{id}/send:
+    post:
+      operationId: sendCampaign
+      tags: [campaigns]
+      summary: Start sending a campaign
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Sending started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+        "400":
+          description: Already sending or invalid state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /campaigns/{id}/pause:
+    post:
+      operationId: pauseCampaign
+      tags: [campaigns]
+      summary: Pause a running campaign
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paused
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+
+  /campaigns/{id}/recipients:
+    post:
+      operationId: addRecipients
+      tags: [campaigns]
+      summary: Add recipients to a campaign (CSV or JSON list)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipientsInput"
+      responses:
+        "200":
+          description: Recipients added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecipientsAddedResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +235,162 @@ components:
       required:
         - status
 
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+
+    SmtpConfigInput:
+      type: object
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+        secure:
+          type: boolean
+        user:
+          type: string
+        password:
+          type: string
+        fromName:
+          type: string
+        fromEmail:
+          type: string
+        concurrency:
+          type: integer
+          description: Number of parallel connections (controls throughput)
+      required:
+        - host
+        - port
+        - secure
+        - user
+        - password
+        - fromEmail
+
+    SmtpConfigResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        host:
+          type: string
+        port:
+          type: integer
+        secure:
+          type: boolean
+        user:
+          type: string
+        fromName:
+          type: string
+        fromEmail:
+          type: string
+        concurrency:
+          type: integer
+        configured:
+          type: boolean
+      required:
+        - configured
+
+    TestSmtpResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message
+
+    CampaignInput:
+      type: object
+      properties:
+        name:
+          type: string
+        subject:
+          type: string
+        bodyHtml:
+          type: string
+        bodyText:
+          type: string
+        replyTo:
+          type: string
+      required:
+        - name
+        - subject
+        - bodyHtml
+
+    Campaign:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        subject:
+          type: string
+        bodyHtml:
+          type: string
+        bodyText:
+          type: string
+        replyTo:
+          type: string
+        status:
+          type: string
+          enum: [draft, sending, paused, completed, failed]
+        totalRecipients:
+          type: integer
+        sentCount:
+          type: integer
+        failedCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - subject
+        - bodyHtml
+        - status
+        - totalRecipients
+        - sentCount
+        - failedCount
+        - createdAt
+
+    RecipientsInput:
+      type: object
+      properties:
+        emails:
+          type: array
+          items:
+            type: string
+          description: List of email addresses
+        csvData:
+          type: string
+          description: Raw CSV data with email column
+      required: []
+
+    RecipientsAddedResponse:
+      type: object
+      properties:
+        added:
+          type: integer
+        total:
+          type: integer
+        message:
+          type: string
+      required:
+        - added
+        - total
+        - message

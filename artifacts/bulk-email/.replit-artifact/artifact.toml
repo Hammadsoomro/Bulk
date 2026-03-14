@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Bulk Email Sender"
+version = "1.0.0"
+id = "artifacts/bulk-email"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 20841
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/bulk-email run dev"
+
+[services.env]
+PORT = "20841"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/bulk-email", "run", "build"]
+publicDir = "artifacts/bulk-email/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
