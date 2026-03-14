@@ -33,24 +33,42 @@ router.post("/smtp-config", async (req, res) => {
   try {
     const { host, port, secure, user, password, fromName, fromEmail, concurrency } = req.body;
 
+    // Validation
+    if (!host || !user || !password || !fromEmail) {
+      return res.status(400).json({ error: "Missing required fields: host, user, password, fromEmail" });
+    }
+
+    const portNum = Number(port);
+    if (isNaN(portNum) || portNum < 1 || portNum > 65535) {
+      return res.status(400).json({ error: "Invalid port number" });
+    }
+
+    const concurrencyNum = Math.max(1, Math.min(100, Number(concurrency) || 10));
+
     const existing = await db.select().from(smtpConfigTable).limit(1);
     if (existing.length) {
       await db.delete(smtpConfigTable);
     }
 
-    await db.insert(smtpConfigTable).values({
-      host,
-      port: Number(port),
-      secure: Boolean(secure),
-      user,
-      password,
-      fromName: fromName || null,
-      fromEmail,
-      concurrency: Number(concurrency) || 10,
-    });
+    const inserted = await db
+      .insert(smtpConfigTable)
+      .values({
+        host: String(host).trim(),
+        port: portNum,
+        secure: Boolean(secure),
+        user: String(user).trim(),
+        password: String(password),
+        fromName: fromName ? String(fromName).trim() : null,
+        fromEmail: String(fromEmail).trim(),
+        concurrency: concurrencyNum,
+      })
+      .returning();
 
-    const updated = await db.select().from(smtpConfigTable).limit(1);
-    const cfg = updated[0];
+    if (!inserted.length) {
+      return res.status(500).json({ error: "Failed to insert SMTP config" });
+    }
+
+    const cfg = inserted[0];
     return res.json({
       id: cfg.id,
       host: cfg.host,
@@ -64,7 +82,8 @@ router.post("/smtp-config", async (req, res) => {
     });
   } catch (error) {
     console.error("POST /smtp-config error:", error);
-    return res.status(500).json({ error: "Failed to save SMTP config" });
+    const errorMsg = error instanceof Error ? error.message : "Failed to save SMTP config";
+    return res.status(500).json({ error: errorMsg });
   }
 });
 
