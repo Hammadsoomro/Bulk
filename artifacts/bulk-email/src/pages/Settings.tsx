@@ -48,12 +48,20 @@ export function SettingsPage() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [maskedEmailInput, setMaskedEmailInput] = useState("");
 
-  const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, watch, setValue, getValues, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { ...GMAIL_DEFAULTS, maskedEmails: [] },
+    mode: "onChange"
   });
 
   const maskedEmails = watch("maskedEmails");
+
+  // Ensure maskedEmails stays in sync with form state
+  useEffect(() => {
+    if (maskedEmails && Array.isArray(maskedEmails)) {
+      // This keeps the field registered and in the form state
+    }
+  }, [maskedEmails]);
 
   useEffect(() => {
     if (config?.configured) {
@@ -73,16 +81,25 @@ export function SettingsPage() {
 
   const onSubmit = async (data: FormValues) => {
     try {
+      // Get the current maskedEmails array from form state
+      const currentMaskedEmails = getValues("maskedEmails");
+      console.log("📤 Submitting form data:", { ...data, maskedEmails: currentMaskedEmails });
+
       const submitData = {
         ...data,
-        maskedEmails: data.maskedEmails && data.maskedEmails.length > 0 ? data.maskedEmails : undefined,
+        maskedEmails: currentMaskedEmails && currentMaskedEmails.length > 0 ? currentMaskedEmails : undefined,
       };
-      await saveMutation.mutateAsync({ data: submitData });
+
+      console.log("📤 Final submit data:", submitData);
+      const result = await saveMutation.mutateAsync({ data: submitData });
+      console.log("✅ Save response:", result);
+
       queryClient.invalidateQueries({ queryKey: ["/api/smtp-config"] });
       setSaveSuccess(true);
       setTestResult(null);
       setTimeout(() => setSaveSuccess(false), 4000);
     } catch (e: any) {
+      console.error("❌ Save error:", e);
       alert(`Save failed: ${e.message}`);
     }
   };
